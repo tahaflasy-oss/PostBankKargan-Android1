@@ -1,0 +1,54 @@
+name: Build PostBank Kargan APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'PostBankKargan-Android-GitHub-Actions.zip'
+      - '.github/workflows/main.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract project
+        run: |
+          mkdir -p android-project
+          unzip -o PostBankKargan-Android-GitHub-Actions.zip -d android-project
+          find android-project -name gradlew -type f
+
+      - name: Locate Gradle project
+        id: locate
+        run: |
+          WRAPPER=$(find "$GITHUB_WORKSPACE/android-project" -name gradlew -type f | head -n 1)
+          if [ -z "$WRAPPER" ]; then
+            echo "Gradle wrapper not found"
+            exit 1
+          fi
+          echo "project_dir=$(dirname "$WRAPPER")" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Build APK
+        working-directory: ${{ steps.locate.outputs.project_dir }}
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: PostBankKargan-APK
+          path: '**/build/outputs/apk/debug/*.apk'
+          if-no-files-found: error
